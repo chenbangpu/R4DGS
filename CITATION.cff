@@ -30,7 +30,6 @@ keywords:
   - Referring Segmentation
   - Referring Understanding
   - Multimodal Reasoning
-doi: "10.1145/3767308.3836021"
 preferred-citation:
   type: conference-paper
   title: "R4DGS: Referring Segmentation in 4D Gaussian Splatting"
@@ -52,7 +51,12 @@ preferred-citation:
     - family-names: "Ding"
       given-names: "Jiayu"
   conference:
-    name: "Proceedings of the 34th ACM International Conference on Multimedia"
+    name: "The 34th ACM International Conference on Multimedia"
+  collection-title: "Proceedings of the 34th ACM International Conference on Multimedia"
+  publisher:
+    name: "ACM"
   year: 2026
+  start: 321
+  end: 330
   doi: "10.1145/3767308.3836021"
-  url: "https://arxiv.org/abs/2610.30326"
+  url: "https://doi.org/10.1145/3767308.3836021"

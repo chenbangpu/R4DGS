@@ -128,11 +128,14 @@ Use `--gpus 0 1 2 3` for multiple GPUs and `--output reports/<run-name>` to choo
 
 ```bibtex
 @inproceedings{chen2026r4dgs,
-  title     = {R4DGS: Referring Segmentation in 4D Gaussian Splatting},
-  author    = {Chen, Bangpu and Li, Yaxuan and Peng, Shirui and Si, Xiangtian and Chu, Liuxin and Cao, Xitong and Jin, Hongbo and Ding, Jiayu},
+  title     = {{R4DGS}: Referring Segmentation in {4D} Gaussian Splatting},
+  author    = {Chen, Bangpu and Li, Yaxuan and Peng, Shirui and Si, Xiangtian
+               and Chu, Liuxin and Cao, Xitong and Jin, Hongbo and Ding, Jiayu},
   booktitle = {Proceedings of the 34th ACM International Conference on Multimedia},
   year      = {2026},
+  pages     = {321--330},
+  publisher = {ACM},
   doi       = {10.1145/3767308.3836021},
-  url       = {https://arxiv.org/abs/2610.30326}
+  url       = {https://doi.org/10.1145/3767308.3836021}
 }
 ```
