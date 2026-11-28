@@ -4,11 +4,11 @@ Updated: 2026-11-29
 
 ## Espresso GPU replay
 
-On a frozen iteration-14000 espresso checkpoint, the public temporal profile
-completed all three queries using cached Qwen query plans, Grounded-SAM2
-tracks and renderer geometry. Gaussian lifting, entity selection, final
-rendering and evaluation were rerun. Full-scene visibility is now used to
-construct and score membership candidates on the standard bootstrap path.
+Using the same frozen iteration-14000 espresso checkpoint and its scene
+trajectory bank, the single-scene README command regenerated all three query
+plans, Grounded-SAM2 tracks, per-query geometry, Gaussian selections and final
+renders in an empty output directory. All final binary masks matched the earlier
+cached-input replay byte for byte.
 
 With `time_sensitive_annotated_v2`, mean Acc was 98.28% and mean vIoU was
 72.74% (85/85 spatial frames matched). Empty cup, full cup and liquid above
