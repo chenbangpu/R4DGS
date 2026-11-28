@@ -118,6 +118,9 @@ The 4D LangSplat split covers `americano`, `chickchicken`, `espresso`, and `spli
 # 4D LangSplat: 4 scenes, 9 queries
 gs_python scripts/run_benchmark.py 4dlangsplat --gpus 0 --force
 
+# espresso only: 3 queries
+gs_python scripts/run_benchmark.py 4dlangsplat --scene espresso --gpus 0 --force
+
 # R4D-Bench-QA: 12 scenes, 89 queries
 gs_python scripts/run_benchmark.py r4d-bench --gpus 0 --force
 ```

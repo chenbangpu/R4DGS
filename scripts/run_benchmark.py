@@ -50,6 +50,14 @@ def _public_plan(args: argparse.Namespace, output: Path) -> BenchmarkPlan:
     protocol = output / "protocol.json"
     manifest = output / "manifest.jsonl"
     query_root = output / "query_root"
+    protocol_flags = ("--protocol-id", PUBLIC_PROTOCOL)
+    manifest_flags = protocol_flags
+    batch_flags = (*protocol_flags, "--strict-release")
+    scene_flags = ()
+    if args.scene:
+        scene_flags = ("--scene", args.scene)
+        manifest_flags = ("--allow-incomplete", "--scenes", args.scene)
+        batch_flags = ()
     commands: list[tuple[str, ...]] = [
         _python(
             "build_4dlangsplat_query_protocol.py",
@@ -57,6 +65,7 @@ def _public_plan(args: argparse.Namespace, output: Path) -> BenchmarkPlan:
             annotation_root,
             "--output-json",
             protocol,
+            *scene_flags,
         ),
         _python(
             "build_public_query_manifest.py",
@@ -66,8 +75,7 @@ def _public_plan(args: argparse.Namespace, output: Path) -> BenchmarkPlan:
             query_root,
             "--protocol-json",
             protocol,
-            "--protocol-id",
-            PUBLIC_PROTOCOL,
+            *manifest_flags,
             "--annotation-root",
             annotation_root,
             "--profile",
@@ -85,11 +93,9 @@ def _public_plan(args: argparse.Namespace, output: Path) -> BenchmarkPlan:
             "preflight_query_batch.py",
             "--manifest",
             manifest,
-            "--protocol-id",
-            PUBLIC_PROTOCOL,
+            *batch_flags,
             "--profile",
             PUBLIC_PROFILE,
-            "--strict-release",
             "--gpu",
             *args.gpus,
             "--require-visible-gpu",
@@ -101,13 +107,11 @@ def _public_plan(args: argparse.Namespace, output: Path) -> BenchmarkPlan:
             "run_query_batch.py",
             "--manifest",
             manifest,
-            "--protocol-id",
-            PUBLIC_PROTOCOL,
+            *batch_flags,
             "--profile",
             PUBLIC_PROFILE,
             "--gpu",
             *args.gpus,
-            "--strict-release",
             "--timeout",
             args.timeout,
         )
@@ -117,7 +121,9 @@ def _public_plan(args: argparse.Namespace, output: Path) -> BenchmarkPlan:
     commands.append(tuple(run_command))
 
     scene_results: list[Path] = []
-    for scene, (_group, dataset_relative) in PUBLIC_SCENES.items():
+    scenes = [args.scene] if args.scene else PUBLIC_SCENES
+    for scene in scenes:
+        _, dataset_relative = PUBLIC_SCENES[scene]
         scene_result = output / f"{scene}_eval.json"
         scene_results.append(scene_result)
         commands.append(
@@ -145,6 +151,10 @@ def _public_plan(args: argparse.Namespace, output: Path) -> BenchmarkPlan:
                 output / f"{scene}_eval.md",
             )
         )
+
+    if args.scene:
+        scene_report = scene_results[0]
+        return BenchmarkPlan("4dlangsplat", output, scene_report, scene_report.with_suffix(".md"), tuple(commands))
 
     result_json = output / "official_eval.json"
     result_md = output / "official_eval.md"
@@ -309,6 +319,7 @@ def _print_result(plan: BenchmarkPlan) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("benchmark", choices=("4dlangsplat", "r4d-bench"))
+    parser.add_argument("--scene", choices=sorted(PUBLIC_SCENES), help="Evaluate one 4D LangSplat scene.")
     parser.add_argument("--gpus", nargs="+", type=int, default=[0])
     parser.add_argument("--data-root", type=Path, default=Path(os.environ.get("GS_DATA_ROOT", ROOT / "data")))
     parser.add_argument("--run-root", type=Path, default=Path(os.environ.get("GS_RUN_ROOT", ROOT / "runs")))
@@ -320,6 +331,8 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="Replace existing query outputs.")
     parser.add_argument("--dry-run", action="store_true", help="Print the exact pipeline without running it.")
     args = parser.parse_args()
+    if args.scene and args.benchmark != "4dlangsplat":
+        parser.error("--scene is supported only for 4dlangsplat")
     if not args.gpus or len(set(args.gpus)) != len(args.gpus) or min(args.gpus) < 0:
         parser.error("--gpus requires one or more unique non-negative ids")
     args.data_root = args.data_root.expanduser().resolve()
