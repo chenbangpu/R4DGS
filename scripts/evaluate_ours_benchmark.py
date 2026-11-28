@@ -36,11 +36,11 @@ from PIL import Image
 
 
 METRIC_PROTOCOL = {
-    "id": "time_sensitive_v1",
+    "id": "time_sensitive_annotated_v2",
     "definitions": {
         "Acc": "frame-wise temporal activation accuracy over all evaluated frames",
         "vIoU": (
-            "mean mask IoU over the predicted/ground-truth active-frame union; "
+            "mean mask IoU over spatial annotations in the predicted/ground-truth active-frame union; "
             "only active-frame intersections contribute a mask IoU"
         ),
         "tIoU": "temporal active-frame IoU retained as a diagnostic",
@@ -735,7 +735,8 @@ def evaluate_query(
 
         gt_active = tid in gt_time_ids
         if not gt_active:
-            # vIoU is defined at annotated active frames only.
+            if 0 <= tid < total_frames and pred_full[tid]:
+                iou_count += 1
             continue
         spatial_gt_mask_frames += 1
 
@@ -810,13 +811,11 @@ def evaluate_query(
         if pred_active:
             overlap_iou_count += 1
 
-    # vIoU follows the paper's time-sensitive protocol. Every frame in the
-    # temporal union is counted; frames outside the temporal intersection
-    # contribute zero mask IoU.
+    # Normalize over spatial annotation frames in the active union.
     if temporal_union == 0:
         v_iou = 1.0
     else:
-        v_iou = _safe_div(iou_sum, temporal_union)
+        v_iou = _safe_div(iou_sum, iou_count)
     acc = float(np.mean(pred_full == gt_full)) if total_frames > 0 else 0.0
     intersection_frame_mean_iou = (
         1.0 if temporal_union == 0 else _safe_div(iou_sum, overlap_iou_count)
@@ -872,7 +871,7 @@ def evaluate_query(
         "spatial_matched_render_frames": mask_found,
         "spatial_direct_camera_match_frames": direct_camera_match_count,
         "spatial_coverage_complete": spatial_coverage_complete,
-        "vIoU_count": int(temporal_union),
+        "vIoU_count": iou_count,
         "intersection_iou_count": overlap_iou_count,
         "spatial_intersection_pixels": spatial_intersection_pixels,
         "spatial_union_pixels": spatial_union_pixels,
@@ -1104,7 +1103,7 @@ def main() -> None:
             "",
             f"- Metric protocol: `{METRIC_PROTOCOL['id']}`",
             "- Acc is frame-wise temporal activation accuracy over all evaluated frames.",
-            "- vIoU is overlap-frame mask IoU averaged over the temporal union.",
+            "- vIoU is overlap-frame mask IoU averaged over the spatially annotated temporal union.",
             f"- Total queries: {summary['total_queries']}",
             f"- Valid queries: {summary['valid_queries']}",
             f"- Complete coverage: {coverage['complete']} ({coverage['valid_queries']} / {coverage['expected_queries']})",

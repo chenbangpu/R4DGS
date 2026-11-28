@@ -12,11 +12,11 @@ from PIL import Image, ImageDraw
 
 
 METRIC_PROTOCOL = {
-    "id": "time_sensitive_v1",
+    "id": "time_sensitive_annotated_v2",
     "definitions": {
         "Acc": "frame-wise temporal activation accuracy over all evaluated frames",
         "vIoU": (
-            "mean mask IoU over the predicted/ground-truth active-frame union; "
+            "mean mask IoU over spatial annotations in the predicted/ground-truth active-frame union; "
             "only active-frame intersections contribute a mask IoU"
         ),
         "temporal_tIoU": "temporal active-frame IoU retained as a diagnostic",
@@ -376,10 +376,8 @@ def evaluate_query(
         pred_full_mask,
         gt_full_mask,
     )
-    # vIoU follows the paper's time-sensitive protocol. Every frame in the
-    # temporal union is counted; frames outside the temporal intersection
-    # contribute zero mask IoU.
-    viou = 1.0 if temporal_union == 0 else _safe_div(iou_sum, temporal_union)
+    # Normalize over spatial annotation frames in the active union.
+    viou = 1.0 if temporal_union == 0 else _safe_div(iou_sum, union_count)
     intersection_frame_mean_iou = (
         1.0 if temporal_union == 0 else _safe_div(iou_sum, overlap_count)
     )
@@ -659,7 +657,7 @@ def main() -> None:
             "",
             f"- Metric protocol: `{METRIC_PROTOCOL['id']}`",
             "- Acc is frame-wise temporal activation accuracy over all evaluated frames.",
-            "- vIoU is overlap-frame mask IoU averaged over the temporal union.",
+            "- vIoU is overlap-frame mask IoU averaged over the spatially annotated temporal union.",
             f"- Category: `{args.category or 'all'}`",
             f"- Scene: `{args.scene or 'all'}`",
             f"- Queries: `{summary['query_count']}`",

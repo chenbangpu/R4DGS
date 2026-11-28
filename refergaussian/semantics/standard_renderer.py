@@ -17,6 +17,22 @@ from .semantic_renderer import binarize_alpha_map
 from refergaussian.prediction_contract import RENDERER_CONTRACT
 
 
+def make_rasterizer(world_view, full_projection, image_size, device):
+    from diff_gaussian_rasterization import GaussianRasterizationSettings, GaussianRasterizer
+
+    world = torch.as_tensor(world_view, device=device, dtype=torch.float32)
+    full = torch.as_tensor(full_projection, device=device, dtype=torch.float32)
+    projection = torch.linalg.solve(world, full)
+    settings = GaussianRasterizationSettings(
+        image_height=int(image_size[1]), image_width=int(image_size[0]),
+        tanfovx=float(1.0 / projection[0, 0]), tanfovy=float(1.0 / projection[1, 1]),
+        bg=torch.zeros(3, device=device), scale_modifier=1.0,
+        viewmatrix=world, projmatrix=full, sh_degree=0,
+        campos=world.inverse()[3, :3], prefiltered=False, debug=False,
+    )
+    return GaussianRasterizer(raster_settings=settings)
+
+
 def deform_full_scene(gaussians, time_value: float) -> dict[str, torch.Tensor]:
     """Same fine-stage deformation/activation order as pinned gaussian_renderer."""
     xyz = gaussians.get_xyz
@@ -69,8 +85,6 @@ class Standard4DGSSemanticRenderer:
 
     def mask(self, gaussian_ids, image_id: str, time_value: float, image_size,
              *, relative_threshold: float, absolute_threshold: float) -> np.ndarray:
-        from diff_gaussian_rasterization import GaussianRasterizationSettings, GaussianRasterizer
-
         entry = self.entries.get(str(image_id))
         if entry is None or not np.isclose(float(entry["time_value"]), time_value, atol=1e-6, rtol=0):
             raise ValueError(f"Frame/time does not match the pinned source-camera contract: {image_id}, {time_value}")
@@ -78,18 +92,8 @@ class Standard4DGSSemanticRenderer:
         if key != self._key:
             world_view, full_projection, _ = _renderer_projection_metadata(self.dataset_dir, entry)
             device = self.gaussians.get_xyz.device
-            world = torch.as_tensor(world_view, device=device, dtype=torch.float32)
-            full = torch.as_tensor(full_projection, device=device, dtype=torch.float32)
-            projection = torch.linalg.solve(world, full)
-            settings = GaussianRasterizationSettings(
-                image_height=int(image_size[1]), image_width=int(image_size[0]),
-                tanfovx=float(1.0 / projection[0, 0]), tanfovy=float(1.0 / projection[1, 1]),
-                bg=torch.zeros(3, device=device), scale_modifier=1.0,
-                viewmatrix=world, projmatrix=full, sh_degree=0,
-                campos=world.inverse()[3, :3], prefiltered=False, debug=False,
-            )
             self._state = deform_full_scene(self.gaussians, time_value)
-            self._rasterizer = GaussianRasterizer(raster_settings=settings)
+            self._rasterizer = make_rasterizer(world_view, full_projection, image_size, device)
             self._key = key
         alpha = rasterize_membership(self._state, gaussian_ids, self._rasterizer)
         return binarize_alpha_map(alpha, relative_threshold, absolute_threshold).cpu().numpy().astype(bool)

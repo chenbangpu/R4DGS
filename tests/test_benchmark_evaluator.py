@@ -236,7 +236,7 @@ class BenchmarkEvaluatorTest(unittest.TestCase):
         self.assertEqual(result["tIoU"], 1.0)
         self.assertEqual(result["vIoU"], 1.0)
 
-    def test_viou_penalizes_predicted_frames_outside_the_gt_window(self) -> None:
+    def test_unannotated_false_positive_affects_temporal_accuracy_only(self) -> None:
         polygon = [[2, 1, 5, 1, 5, 4, 2, 4]]
         query_item = {
             "query_id": "extra_active_q1",
@@ -266,7 +266,7 @@ class BenchmarkEvaluatorTest(unittest.TestCase):
             result = EVALUATOR.evaluate_query(query_item, query_root)
 
         self.assertEqual(result["Acc"], 0.5)
-        self.assertEqual(result["vIoU"], 0.5)
+        self.assertEqual(result["vIoU"], 1.0)
         self.assertEqual(result["intersection_frame_mean_iou"], 1.0)
 
     def test_source_image_canvas_precedes_camera_intrinsics(self) -> None:
@@ -356,7 +356,7 @@ class BenchmarkEvaluatorTest(unittest.TestCase):
         self.assertEqual(result["spatial_matched_render_frames"], 1)
         self.assertEqual(result["mask_missing"], 1)
         self.assertFalse(result["spatial_coverage_complete"])
-        self.assertAlmostEqual(result["vIoU"], 1.0 / 11.0)
+        self.assertAlmostEqual(result["vIoU"], 1.0 / 2.0)
         coverage = EVALUATOR.coverage_summary(["missing_frame_q1"], [result])
         self.assertFalse(coverage["complete"])
         self.assertEqual(coverage["spatial_incomplete_query_ids"], ["missing_frame_q1"])

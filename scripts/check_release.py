@@ -215,7 +215,8 @@ def check_public_metadata() -> list[str]:
             errors.append(f"Camera-ready DOI is missing from {relative}")
         if expected_repository not in text:
             errors.append(f"Renamed repository URL is missing from {relative}")
-        if expected_paper not in text:
+        paper_url = f"https://doi.org/{expected_doi}" if relative == "CITATION.cff" else expected_paper
+        if paper_url not in text:
             errors.append(f"Paper URL is missing from {relative}")
         if "Chu Liuxin" in text:
             errors.append(f"Camera-ready author order must be 'Liuxin Chu' in {relative}")
@@ -328,11 +329,11 @@ def check_protocol_registry() -> list[str]:
         if protocols.get(protocol_id, {}).get("english_query_map_sha256") != actual_hash:
             errors.append(f"Protocol {protocol_id} English query-map hash does not match")
     metric_protocols = payload.get("metric_protocols", {})
-    expected_metric = metric_protocols.get("time_sensitive_v1")
-    if set(metric_protocols) != {"time_sensitive_v1"} or not isinstance(expected_metric, dict):
-        errors.append("Release registry must expose only the time_sensitive_v1 metric protocol")
+    expected_metric = metric_protocols.get("time_sensitive_annotated_v2")
+    if set(metric_protocols) != {"time_sensitive_annotated_v2"} or not isinstance(expected_metric, dict):
+        errors.append("Release registry must expose only the time_sensitive_annotated_v2 metric protocol")
     elif "frame-wise" not in str(expected_metric.get("acc", "")) or "active-frame union" not in str(expected_metric.get("viou", "")):
-        errors.append("time_sensitive_v1 metric definitions are incomplete")
+        errors.append("time_sensitive_annotated_v2 metric definitions are incomplete")
     return errors
 
 

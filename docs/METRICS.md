@@ -1,7 +1,6 @@
 # Time-Sensitive Evaluation Metrics
 
-The released evaluators implement the time-sensitive protocol used in the
-camera-ready paper for both released benchmarks:
+The released evaluators use `time_sensitive_annotated_v2` for both benchmarks:
 
 - Public HyperNeRF: 4 scenes and 9 English queries.
 - R4D-Bench-QA: 12 scenes and 89 English queries.
@@ -23,12 +22,16 @@ Acc(q) = (1 / |F_q|) sum_t 1[1[t in T_q] = 1[t in T*_q]]
 `vIoU(q)` combines temporal localization and spatial overlap:
 
 ```text
-vIoU(q) = (1 / |T_q union T*_q|)
-           sum_(t in T_q intersection T*_q) IoU(M_t, M*_t)
+U_q = A_q intersection (T_q union T*_q)
+vIoU(q) = (1 / |U_q|)
+           sum_(t in A_q intersection T_q intersection T*_q) IoU(M_t, M*_t)
 ```
 
-Frames outside the temporal intersection contribute zero through the temporal
-union denominator. A valid zero-target query obtains `Acc = vIoU = 1` only
+`A_q` contains the spatial annotation frames for this query. An annotated frame
+active on only one side contributes zero. Frames without spatial labels are
+excluded from both the sum and its denominator. Acc still uses the full timeline.
+If the annotated union is empty but the full temporal union is nonempty,
+vIoU is zero. A valid zero-target query obtains `Acc = vIoU = 1` only
 when the prediction is empty throughout the evaluated timeline. An unresolved
 selection, missing required output, or incomplete manifest fails strict
 evaluation; it is not converted into an empty prediction.

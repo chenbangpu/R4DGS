@@ -3113,6 +3113,14 @@ def build_mask_supported_lifting_proposal_dir(
                 flush=True,
             )
             candidates = _candidate_variants(support, bank=bank, min_gaussians=min_gaussians, max_gaussians=max_gaussians, graph_knn=graph_knn, radius_scale=graph_radius_scale)
+            use_visible = (renderer_geometry is not None and torch.device(device).type == "cuda"
+                           and os.environ.get("GS_QUERY_CLOUD_RENDER_MODE") == "standard_4dgs"
+                           and _lifting_mode() in {"mask_bootstrap_refine", "bootstrap_refine"})
+            if use_visible:
+                from .visible_membership import visible_membership_ids
+                visible_ids = visible_membership_ids(support.samples, renderer_geometry, max_gaussians, device)
+                if visible_ids.size >= min_gaussians:
+                    candidates.append(("full_scene_visible_contribution", visible_ids))
             print(f"[mask_supported_lifting] candidates variant='{support.alias}' count={len(candidates)}", flush=True)
             if variant_timeout > 0 and (time.time() - variant_t0) > variant_timeout:
                 diagnostics_rows.append(
@@ -3132,27 +3140,34 @@ def build_mask_supported_lifting_proposal_dir(
                 continue
             scored: list[dict[str, Any]] = []
             num_gaussians = int(np.asarray(bank["trajectories"]).shape[0])
-            for candidate_name, ids in candidates:
-                refine_info = _BOUNDARY_REFINE_INFO_CACHE.get(_refine_cache_key(support.alias, candidate_name))
-                cached_metric_keys = {
-                    "score",
-                    "rendered_iou_stage1",
-                    "precision",
-                    "recall",
-                    "area_ratio",
-                    "outer_leakage",
-                    "active_frame_coverage",
-                    "area_cv",
-                }
-                if refine_info and cached_metric_keys.issubset(set(refine_info.keys())):
-                    metrics = {key: refine_info[key] for key in cached_metric_keys}
-                    metrics["mean_pred_area"] = float(refine_info.get("mean_pred_area", 0.0))
-                else:
-                    metrics = _selection_metrics(ids, support=support, num_gaussians=num_gaussians, device=device, scoring_mode=_lifting_mode())
-                metrics["gaussian_count"] = int(np.asarray(ids, dtype=np.int64).size)
-                if refine_info:
-                    metrics.update(refine_info)
-                scored.append({"name": candidate_name, "ids": ids, **metrics})
+            if use_visible:
+                from .visible_membership import score_visible_candidates
+                scored = score_visible_candidates(
+                    candidates, support, renderer_geometry, device,
+                    _env_float("GS_QUERY_ALPHA_REL_THRESHOLD", 0.18),
+                    _env_float("GS_QUERY_ALPHA_ABS_THRESHOLD", 0.015))
+            else:
+                for candidate_name, ids in candidates:
+                    refine_info = _BOUNDARY_REFINE_INFO_CACHE.get(_refine_cache_key(support.alias, candidate_name))
+                    cached_metric_keys = {
+                        "score",
+                        "rendered_iou_stage1",
+                        "precision",
+                        "recall",
+                        "area_ratio",
+                        "outer_leakage",
+                        "active_frame_coverage",
+                        "area_cv",
+                    }
+                    if refine_info and cached_metric_keys.issubset(set(refine_info.keys())):
+                        metrics = {key: refine_info[key] for key in cached_metric_keys}
+                        metrics["mean_pred_area"] = float(refine_info.get("mean_pred_area", 0.0))
+                    else:
+                        metrics = _selection_metrics(ids, support=support, num_gaussians=num_gaussians, device=device, scoring_mode=_lifting_mode())
+                    metrics["gaussian_count"] = int(np.asarray(ids, dtype=np.int64).size)
+                    if refine_info:
+                        metrics.update(refine_info)
+                    scored.append({"name": candidate_name, "ids": ids, **metrics})
             if not scored:
                 continue
             scored.sort(key=lambda row: float(row["score"]), reverse=True)
@@ -3165,13 +3180,14 @@ def build_mask_supported_lifting_proposal_dir(
                 best = _choose_boundary_refine_candidate(scored)
             elif mode in {"mask_bootstrap_refine", "bootstrap_refine"}:
                 target = _env_float("QUERY_LIFT_BOOTSTRAP_TARGET_AREA_RATIO", 0.70, minimum=0.05, maximum=2.0)
-                _calibrate_v4_candidate_rows(
-                    scored,
-                    support=support,
-                    num_gaussians=num_gaussians,
-                    device=device,
-                    target_area_ratio=target,
-                )
+                if not use_visible:
+                    _calibrate_v4_candidate_rows(
+                        scored,
+                        support=support,
+                        num_gaussians=num_gaussians,
+                        device=device,
+                        target_area_ratio=target,
+                    )
                 feasible = []
                 thin_object = _support_is_geometrically_thin(support)
                 for row in scored:

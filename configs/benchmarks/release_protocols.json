@@ -57,9 +57,9 @@
     }
   },
   "metric_protocols": {
-    "time_sensitive_v1": {
+    "time_sensitive_annotated_v2": {
       "acc": "frame-wise temporal activation accuracy over all evaluated frames",
-      "viou": "mean per-frame mask IoU over the predicted/ground-truth active-frame union; only their intersection contributes mask IoU",
+      "viou": "mean per-frame mask IoU over spatial annotations in the predicted/ground-truth active-frame union; only their intersection contributes mask IoU",
       "tiou": "temporal active-frame IoU retained as a diagnostic"
     }
   }

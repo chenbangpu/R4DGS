@@ -116,10 +116,10 @@ The 4D LangSplat split covers `americano`, `chickchicken`, `espresso`, and `spli
 
 ```bash
 # 4D LangSplat: 4 scenes, 9 queries
-gs_python scripts/run_benchmark.py 4dlangsplat --gpus 0
+gs_python scripts/run_benchmark.py 4dlangsplat --gpus 0 --force
 
 # R4D-Bench-QA: 12 scenes, 89 queries
-gs_python scripts/run_benchmark.py r4d-bench --gpus 0
+gs_python scripts/run_benchmark.py r4d-bench --gpus 0 --force
 ```
 
 Use `--gpus 0 1 2 3` for multiple GPUs and `--output reports/<run-name>` to choose the output directory. Each command reports Acc and vIoU; see [metric definitions](docs/METRICS.md).
