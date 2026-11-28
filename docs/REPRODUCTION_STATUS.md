@@ -1,6 +1,20 @@
 # R4DGS Reproduction Status
 
-Updated: 2026-10-22
+Updated: 2026-11-29
+
+## Espresso GPU replay
+
+On a frozen iteration-14000 espresso checkpoint, the public temporal profile
+completed all three queries using cached Qwen query plans, Grounded-SAM2
+tracks and renderer geometry. Gaussian lifting, entity selection, final
+rendering and evaluation were rerun. Full-scene visibility is now used to
+construct and score membership candidates on the standard bootstrap path.
+
+With `time_sensitive_annotated_v2`, mean Acc was 98.28% and mean vIoU was
+72.74% (85/85 spatial frames matched). Empty cup, full cup and liquid above
+midpoint scored 76.07%, 74.01% and 68.15% vIoU, respectively. This replay
+covers one scene. The four-scene public benchmark and R4D-Bench-QA still
+require separate end-to-end runs.
 
 ## Standard-renderer and pipeline correction
 
