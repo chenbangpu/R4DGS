@@ -6,7 +6,7 @@
 [![Python 3.10](https://img.shields.io/badge/Python-3.10-brightgreen.svg)](#quick-start)
 [![ACM MM 2026](https://img.shields.io/badge/ACM%20MM-2026-8A2BE2.svg)](#citation)
 
-[Project Page](https://chenbangpu.github.io/R4DGS/) | [Paper](https://arxiv.org/abs/2610.30326) | [R4D-Bench-QA](https://huggingface.co/datasets/LiYacheng/r4d-bench-qa) | [Citation](#citation)
+[Project Page](https://chenbangpu.github.io/R4DGS/) | [Paper](https://arxiv.org/abs/2610.30326) | [R4D-Bench-QA](https://huggingface.co/datasets/LiYacheng/r4d-bench-qa-v2) | [Citation](#citation)
 
 **Bangpu Chen, Yaxuan Li, Shirui Peng, Xiangtian Si, Liuxin Chu, Xitong Cao, Hongbo Jin, Jiayu Ding**
 

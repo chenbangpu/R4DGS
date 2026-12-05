@@ -11,7 +11,7 @@ redistributing permitted assets.
 | Grounded-SAM-2, Grounding DINO, SAM2 | [Grounded-SAM-2](https://github.com/IDEA-Research/Grounded-SAM-2), [Grounding DINO](https://github.com/IDEA-Research/GroundingDINO), [SAM2](https://github.com/facebookresearch/sam2). Consult each project's code and checkpoint terms. | Bootstrap/setup scripts and downloaded asset manifests |
 | Qwen3-VL-8B-Instruct | [Model card and license](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | `scripts/download_models.sh` and the resolved snapshot manifest |
 | 4D LangSplat annotations | [Original release](https://github.com/zrporz/4DLangSplat) | `scripts/download_4dlangsplat_annotations.sh` |
-| R4D-Bench-QA | [Dataset card and third-party data terms](https://huggingface.co/datasets/LiYacheng/r4d-bench-qa#license-and-third-party-data). The card currently declares `license-other`; code-repository MIT terms must not be substituted for dataset terms. | `scripts/download_r4d_bench_qa.sh` and download manifest |
+| R4D-Bench-QA | [Dataset card and third-party data terms](https://huggingface.co/datasets/LiYacheng/r4d-bench-qa-v2#license). The card currently declares `license-other`; code-repository MIT terms must not be substituted for dataset terms. | `scripts/download_r4d_bench_qa.sh` and download manifest |
 | HyperNeRF / Neural 3D Video imagery | [HyperNeRF](https://github.com/google/hypernerf), [Neural 3D Video](https://github.com/facebookresearch/Neural_3D_Video) | Original dataset releases and scene provenance |
 
 The repository does not distribute these weights or scene checkpoints. This
