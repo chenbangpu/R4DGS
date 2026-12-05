@@ -3,27 +3,29 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
-REPO_ID="${1:-${R4D_BENCH_REPO_ID:-LiYacheng/r4d-bench-qa}}"
+REPO_ID="${1:-${R4D_BENCH_REPO_ID:-}}"
 OUTPUT_DIR="${2:-${GS_DATA_ROOT}/benchmarks/r4d_bench_qa}"
-REVISION="${R4D_BENCH_REVISION:-0fe2b3a99a95632ea6d0bd1718723ac24804e49b}"
+REVISION="${R4D_BENCH_REVISION:-}"
 
-unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY ftp_proxy FTP_PROXY
 export HF_ENDPOINT="${HF_ENDPOINT:-https://huggingface.co}"
 
 mkdir -p "${OUTPUT_DIR}"
 
-gsam2_python - <<'PY' "${REPO_ID}" "${OUTPUT_DIR}" "${REVISION}"
+gsam2_python - <<'PY' "${REPO_ID}" "${OUTPUT_DIR}" "${REVISION}" "${GS_ROOT}/configs/benchmarks/release_protocols.json"
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import sys
 from pathlib import Path
 
-repo_id = sys.argv[1]
+registry = json.loads(Path(sys.argv[4]).read_text(encoding="utf-8"))
+protocol = registry["protocols"]["release_r4d_dense89_renderer_consistent"]
+repo_id = sys.argv[1] or protocol["dataset_repo"]
 output_dir = Path(sys.argv[2]).resolve()
-requested_revision = sys.argv[3]
+requested_revision = sys.argv[3] or protocol["dataset_revision"]
 
 try:
     from huggingface_hub import HfApi, snapshot_download
@@ -57,31 +59,21 @@ def _link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
-def _pick_first(candidates: list[Path]) -> Path | None:
-    for path in candidates:
-        if path.exists():
-            return path.resolve()
-    return None
+# Refresh the convenience aliases from the downloaded release, including when
+# a previous installation left regular files in the output directory.
+benchmark_36 = snapshot_path / "scripts/new_predictions_ground_truth_final.json"
+benchmark_89 = snapshot_path / "scripts/new_predictions_ground_truth_all_queries.json"
+metadata = snapshot_path / "evaluation/R4D-Bench_queries.json"
+for source in (benchmark_36, benchmark_89, metadata):
+    if not source.is_file():
+        raise FileNotFoundError(source)
+if repo_id == protocol["dataset_repo"] and requested_revision == protocol["dataset_revision"]:
+    for path, key in ((benchmark_89, "dense_gt_sha256"), (metadata, "query_metadata_sha256")):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != protocol[key]:
+            raise ValueError(f"R4D-Bench-QA v2 checksum mismatch: {path}")
 
-
-# Canonical entrypoints used by README / pipeline.
-benchmark_36 = _pick_first(
-    [
-        output_dir / "benchmark.json",
-        output_dir / "scripts" / "new_predictions_ground_truth_final.json",
-    ]
-)
-benchmark_89 = _pick_first(
-    [
-        output_dir / "benchmark_all_queries.json",
-        output_dir / "scripts" / "new_predictions_ground_truth_all_queries.json",
-    ]
-)
-
-if benchmark_36 is not None:
-    _link_or_copy(benchmark_36, output_dir / "benchmark.json")
-if benchmark_89 is not None:
-    _link_or_copy(benchmark_89, output_dir / "benchmark_all_queries.json")
+_link_or_copy(benchmark_36, output_dir / "benchmark.json")
+_link_or_copy(benchmark_89, output_dir / "benchmark_all_queries.json")
 
 manifest = {
     "repo_id": repo_id,
@@ -90,18 +82,16 @@ manifest = {
     "hf_endpoint": os.environ.get("HF_ENDPOINT", ""),
     "snapshot_path": str(snapshot_path),
     "token_provided": bool(token),
-    "benchmark_36": str((output_dir / "benchmark.json").resolve()) if (output_dir / "benchmark.json").exists() else "",
-    "benchmark_89": str((output_dir / "benchmark_all_queries.json").resolve()) if (output_dir / "benchmark_all_queries.json").exists() else "",
+    "benchmark_36": str((output_dir / "benchmark.json").resolve()),
+    "benchmark_89": str((output_dir / "benchmark_all_queries.json").resolve()),
 }
 
 (output_dir / "download_manifest.json").write_text(
     json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
 )
 print(output_dir)
-if benchmark_36 is not None:
-    print(f"benchmark_36={output_dir / 'benchmark.json'}")
-if benchmark_89 is not None:
-    print(f"benchmark_89={output_dir / 'benchmark_all_queries.json'}")
+print(f"benchmark_36={output_dir / 'benchmark.json'}")
+print(f"benchmark_89={output_dir / 'benchmark_all_queries.json'}")
 PY
 
 echo "R4D-Bench-QA prepared at ${OUTPUT_DIR}"

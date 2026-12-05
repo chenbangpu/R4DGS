@@ -6,7 +6,7 @@ video mask IoU (vIoU), and temporal IoU (tIoU).
 
 Usage:
   gs_python scripts/evaluate_ours_benchmark.py \
-    --benchmark data/benchmarks/r4d_bench_qa/benchmark.json \
+    --benchmark data/benchmarks/r4d_bench_qa/benchmark_all_queries.json \
     --query-root-map /path/to/query_root_map.json \
     --output-json reports/ours_benchmark_eval.json \
     [--output-md reports/ours_benchmark_eval.md]
@@ -30,6 +30,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from refergaussian.prediction_contract import validate_standard_prediction
+from scripts.run_query_batch import R4D_RELEASE_PROTOCOLS, validate_release_manifest
 
 import numpy as np
 from PIL import Image
@@ -365,9 +366,10 @@ def _infer_annotation_image_size(
     return _load_source_image_size(dataset_dir) or pred_image_size or _load_camera_image_size(dataset_dir)
 
 
-def _load_manifest_query_ids(path: Path) -> set[str]:
+def _load_manifest_query_ids(path: Path, benchmark_sha256: str) -> set[str]:
     """Read official query ids from a JSONL batch manifest."""
     query_ids: set[str] = set()
+    rows = []
     with open(path, "r", encoding="utf-8") as handle:
         for line_number, line in enumerate(handle, 1):
             text = line.strip()
@@ -380,7 +382,14 @@ def _load_manifest_query_ids(path: Path) -> set[str]:
             query_id = str(row.get("query_id", "")).strip()
             if not query_id:
                 raise ValueError(f"Query manifest line {line_number} has no query_id")
+            rows.append(row)
             query_ids.add(query_id)
+    if any(row.get("protocol_id") in R4D_RELEASE_PROTOCOLS for row in rows):
+        errors = validate_release_manifest(rows, "r4d_renderer_consistent", "release_r4d_dense89_renderer_consistent")
+        if errors:
+            raise ValueError("Invalid release manifest: " + errors[0])
+        if rows[0]["source_hashes"]["benchmark_sha256"] != benchmark_sha256:
+            raise ValueError("Benchmark SHA-256 differs from the validated release manifest")
     if not query_ids:
         raise ValueError(f"Query manifest is empty: {path}")
     return query_ids
@@ -558,22 +567,21 @@ def evaluate_query(
     # Build lookup: image_id (str) → {frame_index, query_active}
     val_by_image_id: dict[str, dict] = {str(f["image_id"]): f for f in val_frames}
 
-    # Build predicted time_id → query_active mapping
-    # For HyperNeRF: use metadata.json to get time_id from image_id
-    # For dynerf: use frame_index directly as time_id
-    pred_by_time_id: dict[int, bool] = {}
-    for f in val_frames:
-        image_id_str = str(f["image_id"])
+    val_by_time_id = {}
+    for frame in val_frames:
+        image_id = str(frame["image_id"])
         if ds_type == "hypernerf" and metadata:
-            tid = metadata.get(image_id_str)
+            tid = metadata.get(image_id)
             if tid is None:
                 continue
+        elif ds_type == "dynerf" and image_id.isdecimal():
+            # Source-camera rerenders enumerate sparse frames locally for PNG filenames.
+            tid = int(image_id)
         else:
-            # dynerf: time_id = frame_index (0-indexed)
-            tid = int(f["frame_index"])
-        pred_by_time_id[tid] = bool(f["query_active"])
+            tid = int(frame["frame_index"])
+        val_by_time_id[tid] = frame
+    pred_by_time_id = {tid: bool(frame["query_active"]) for tid, frame in val_by_time_id.items()}
 
-    # -----------------------------------------------------------------------
     # Determine total_frames
     # -----------------------------------------------------------------------
     if metadata:
@@ -586,41 +594,28 @@ def evaluate_query(
     # -----------------------------------------------------------------------
     # Build GT timeline
     # -----------------------------------------------------------------------
-    # Convert existence_frames (list of frame_id) to time_ids (sparse annotation samples)
-    gt_sampled_tids: list[int] = []  # the actual annotated time_ids
-    if ds_type == "hypernerf" and metadata:
-        for fid in existence_frames:
-            image_id_str = _frame_id_to_image_id_hypernerf(fid)
-            tid = metadata.get(image_id_str)
-            if tid is not None:
-                gt_sampled_tids.append(tid)
-    else:
-        for fid in existence_frames:
-            gt_sampled_tids.append(int(fid))
+    # Interpolate only between consecutive positive samples. Explicitly
+    # annotated negative samples in v2 split the activity into separate runs.
+    positive_ids = set(existence_frames)
+    labeled_ids = positive_ids | {int(frame["frame_id"]) for frame in gt_frames}
+    sampled_activity = {}
+    for fid in labeled_ids:
+        tid = metadata.get(_frame_id_to_image_id_hypernerf(fid)) if metadata else fid
+        if tid is not None:
+            sampled_activity[tid] = sampled_activity.get(tid, False) or fid in positive_ids
+    gt_time_ids = set()
+    previous_positive = None
+    for tid, active in sorted(sampled_activity.items()):
+        if active:
+            start = tid if previous_positive is None else previous_positive
+            gt_time_ids.update(range(start, tid + 1))
+        previous_positive = tid if active else None
+    if sampled_activity:
+        total_frames = max(total_frames, max(sampled_activity) + 1)
 
-    # KEY FIX 1: existence_frames are SPARSE SAMPLES of an active temporal range.
-    # Build gt_time_ids as the DENSE RANGE [min, max] of sampled tids.
-    # This correctly labels all rendered frames within the activity window as active.
-    if gt_sampled_tids:
-        gt_min_tid = min(gt_sampled_tids)
-        gt_max_tid = max(gt_sampled_tids)
-        gt_time_ids: set[int] = set(range(gt_min_tid, gt_max_tid + 1))
-    else:
-        # Negative query: entity does not exist
-        gt_time_ids = set()
-        gt_min_tid = -1
-        gt_max_tid = -1
-    if gt_time_ids:
-        # Do not truncate unrendered ground-truth time to the last prediction.
-        # The temporal union must retain those frames as false negatives.
-        total_frames = max(int(total_frames), int(max(gt_time_ids)) + 1)
-
-    # -----------------------------------------------------------------------
     # Temporal IoU (tIoU) - full timeline comparison
     # -----------------------------------------------------------------------
-    # Build full binary arrays over total_frames. The renderer only emits the
-    # upstream 4DGS test grid, so densify its temporal labels before comparing
-    # them with the benchmark's dense ground-truth interval.
+    # Compare sparse render observations on the full evaluation timeline.
     gt_full = np.zeros(total_frames, dtype=bool)
     pred_full = _densify_sparse_temporal_prediction(pred_by_time_id, total_frames)
 
@@ -650,18 +645,6 @@ def evaluate_query(
     # so we can do nearest-neighbor lookup (GT annotated frames may not be in
     # the rendered test set, so we use the closest rendered frame instead).
     sorted_tids = sorted(pred_by_time_id.keys())
-    # Build time_id → frame_index lookup for rendered frames
-    val_by_time_id: dict[int, dict] = {}
-    for f in val_frames:
-        image_id_str = str(f["image_id"])
-        if ds_type == "hypernerf" and metadata:
-            tid = metadata.get(image_id_str)
-            if tid is None:
-                continue
-        else:
-            tid = int(f["frame_index"])
-        val_by_time_id[tid] = f
-
     iou_sum = 0.0
     iou_count = 0
     overlap_iou_count = 0
@@ -733,7 +716,7 @@ def evaluate_query(
             spatial_union_pixels += int(np.asarray(gt_mask, dtype=bool).sum())
             continue
 
-        gt_active = tid in gt_time_ids
+        gt_active = fid in positive_ids
         if not gt_active:
             if 0 <= tid < total_frames and pred_full[tid]:
                 iou_count += 1
@@ -984,10 +967,11 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    benchmark_identity = _file_identity(Path(args.benchmark))
     benchmark = json.loads(Path(args.benchmark).read_text(encoding="utf-8"))
     if args.query_manifest:
         manifest_path = Path(args.query_manifest)
-        manifest_ids = _load_manifest_query_ids(manifest_path)
+        manifest_ids = _load_manifest_query_ids(manifest_path, benchmark_identity["sha256"])
         benchmark_ids = {str(item.get("query_id", "")) for item in benchmark}
         unknown_ids = sorted(manifest_ids - benchmark_ids)
         if unknown_ids:
@@ -1078,7 +1062,7 @@ def main() -> None:
         "benchmark": str(args.benchmark),
         "query_manifest": str(args.query_manifest) if args.query_manifest else None,
         "source_files": {
-            "benchmark": _file_identity(Path(args.benchmark)),
+            "benchmark": benchmark_identity,
             "query_root_map": _file_identity(Path(args.query_root_map)),
             "dataset_dir_map": (
                 _file_identity(Path(args.dataset_dir_map)) if args.dataset_dir_map else None

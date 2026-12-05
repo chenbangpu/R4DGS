@@ -55,11 +55,13 @@ metrics are reproduced by this revision.
 
 ## Protocol Identities
 
-The camera-ready R4D-Bench-QA protocol contains 89 English queries over 12 scenes:
+The R4D-Bench-QA v2 protocol contains 89 English queries over 12 scenes:
 
-- 36 temporal/dynamic queries;
+- 37 temporal/dynamic queries;
 - 29 multi-target or reasoning queries;
-- 24 zero-target or distractor queries.
+- 23 zero-target or distractor queries.
+
+Compared with the original annotations, v2 revises 28 English prompts and changes target tracks for 8 queries. The 89 query IDs are the same. Recompute R4D predictions and scores using the v2 inputs.
 
 The camera-ready Public protocol is `release_public4_extension`: 4 HyperNeRF
 scenes and 9 English time-sensitive queries.

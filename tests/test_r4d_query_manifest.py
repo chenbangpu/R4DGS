@@ -34,13 +34,13 @@ class R4DQueryManifestTest(unittest.TestCase):
         query, source = choose_english_query_text(
             {"query_id": "keyboard_q1", "question": "正在键盘上打字的左手。"}
         )
-        self.assertEqual(query, "The left hand while it is typing on the keyboard.")
+        self.assertEqual(query, "The hand at the lower left of the image while it is typing on the keyboard.")
         self.assertEqual(source, "r4d_query_text_en")
 
         steak_query, _ = choose_english_query_text(
             {"query_id": "sear_steak_q2", "question": "被夹子夹起的牛排。"}
         )
-        self.assertEqual(steak_query, "The beef steak being held by the tongs.")
+        self.assertEqual(steak_query, "The pot with beef steak at the final frame, when the steak is held upright by the tongs.")
 
     def test_release_query_map_has_exact_dense_protocol_size(self) -> None:
         payload = json.loads(MANIFEST.R4D_ENGLISH_QUERY_MAP_PATH.read_text(encoding="utf-8"))

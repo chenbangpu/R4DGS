@@ -3,7 +3,7 @@
 The released evaluators use `time_sensitive_annotated_v2` for both benchmarks:
 
 - Public HyperNeRF: 4 scenes and 9 English queries.
-- R4D-Bench-QA: 12 scenes and 89 English queries.
+- R4D-Bench-QA v2: 12 scenes and 89 English queries. For the R4D timeline, consecutive positive annotation samples span an active interval. An explicitly inactive sample separates intervals. Spatial scoring uses the label of each annotated source frame.
 
 For query `q`, let `F_q` be its evaluated timeline, `T_q` the predicted active
 frames, and `T*_q` the ground-truth active frames. `M_t` and `M*_t` are the

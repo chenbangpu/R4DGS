@@ -56,6 +56,20 @@ class BenchmarkEvaluatorTest(unittest.TestCase):
         self.assertIsNone(result["Acc"])
         self.assertFalse(result["selection_resolution_complete"])
 
+    def test_v2_inactive_sample_splits_sparse_dynerf_activity(self) -> None:
+        active = [10, 12]
+        frames = [{"image_id": f"{fid:04d}", "frame_index": i, "query_active": fid in active}
+                  for i, fid in enumerate([10, 11, 12])]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "poses_bounds.npy").touch()
+            _write_validation(root, frames)
+            gt = {"existence_frames": active, "frames": [{"frame_id": 11, "masks": []}]}
+            row = EVALUATOR.evaluate_query({"query_id": "q", "ground_truth": gt}, root, root)
+        self.assertEqual(row["gt_active_count"], 2)
+        self.assertEqual(row["total_frames"], 13)
+        self.assertEqual(row["temporal_inter"], 2)
+
     def test_file_identity_records_evaluator_input_content(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "benchmark.json"

@@ -128,14 +128,25 @@ class StandardSemanticPipelineTest(unittest.TestCase):
                 def download(repo_id, *, repo_type, revision, local_dir, max_workers, etag_timeout,
                              token=None, allow_patterns=None):
                     calls.append(repo_id)
+                    if name == "download_r4d_bench_qa.sh":
+                        root = Path(local_dir)
+                        for relative in ("scripts/new_predictions_ground_truth_all_queries.json",
+                                         "scripts/new_predictions_ground_truth_final.json",
+                                         "evaluation/R4D-Bench_queries.json"):
+                            path = root / relative
+                            path.parent.mkdir(exist_ok=True)
+                            path.write_text("v2")
+                        (root / "benchmark_all_queries.json").write_text("stale")
                     return local_dir
                 module = types.ModuleType("huggingface_hub")
                 module.snapshot_download = download
                 module.HfApi = lambda: types.SimpleNamespace(dataset_info=lambda *a, **kw: types.SimpleNamespace(sha="pinned"))
-                argv = [name, "test/dataset", temp, "", "pinned"] if "4dlangsplat" in name else [name, "test/dataset", temp, "pinned"]
+                argv = [name, "test/dataset", temp, "", "pinned"] if "4dlangsplat" in name else [name, "test/dataset", temp, "pinned", str(ROOT / "configs/benchmarks/release_protocols.json")]
                 with patch.dict(sys.modules, {"huggingface_hub": module}), patch.object(sys, "argv", argv):
                     exec(compile(python, name, "exec"), {})
                 self.assertEqual(calls, ["test/dataset"])
+                if name == "download_r4d_bench_qa.sh":
+                    self.assertEqual((Path(temp) / "benchmark_all_queries.json").read_text(), "v2")
 
     def test_boundary_gate_does_not_use_another_camera_at_the_same_time(self):
         track = QueryTrack(phrase="target", frames=[

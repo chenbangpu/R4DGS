@@ -112,7 +112,7 @@ Checkpoints and test renders are saved to `runs/baseline_4dgs/<dataset>/<scene>/
 | 4D LangSplat | HyperNeRF | 4 | 9 | `4dlangsplat` |
 | R4D-Bench-QA | HyperNeRF + Neural 3D Video | 12 | 89 | `r4d-bench` |
 
-The 4D LangSplat split covers `americano`, `chickchicken`, `espresso`, and `split-cookie`. R4D-Bench-QA contains 36 temporal, 29 multi-target/reasoning, and 24 zero-target queries.
+The 4D LangSplat split covers `americano`, `chickchicken`, `espresso`, and `split-cookie`. R4D-Bench-QA v2 contains 37 temporal, 29 multi-target/reasoning, and 23 zero-target queries. The results table reports the original benchmark.
 
 ```bash
 # 4D LangSplat: 4 scenes, 9 queries

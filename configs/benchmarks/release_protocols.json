@@ -5,6 +5,8 @@
     "release_r4d_dense89_renderer_consistent": {
       "scene_count": 12,
       "query_count": 89,
+      "dataset_repo": "LiYacheng/r4d-bench-qa-v2",
+      "dataset_revision": "a2943621348abcbf054f371b1b0e0e1b57d66938",
       "scenes": [
         "americano",
         "coffee_martini",
@@ -20,16 +22,16 @@
         "torchchocolate"
       ],
       "category_counts": {
-        "temporal_single_target": 36,
+        "temporal_single_target": 37,
         "multi_target_reasoning": 29,
-        "zero_target_distractor": 24
+        "zero_target_distractor": 23
       },
-      "query_metadata_sha256": "cb15182f32a9383f2c2060627e6dc29c3c10b3ae12b61e705deb52da8687fbf2",
-      "english_query_map_sha256": "34e771b6b704e83f8f4912bd055d529f55d7e5f269ceb32d31ed24514cae8a9d",
-      "dense_gt_sha256": "f917d21f74fd6a2e84318ca0e9d64cb9487fcf7399597237c6661d9a15c6a255",
+      "query_metadata_sha256": "271c3518c789fab59f80065f0b2cd05c2defe2c5da007bba513787b903e4687a",
+      "english_query_map_sha256": "a1b8db718e9124363a8df3d29f61191efad50f4306f5175ed490f20892b250d2",
+      "dense_gt_sha256": "b38cf2a558181a98f05e71f94277bb3494a6c54ea8fb61ed36c82a57f5baa524",
       "profile": "r4d_renderer_consistent",
       "geometry_contract": "fine_stage_renderer_consistent_gaussian_state",
-      "status": "camera_ready_protocol"
+      "status": "r4d_bench_qa_v2"
     },
     "release_public4_extension": {
       "scene_count": 4,
